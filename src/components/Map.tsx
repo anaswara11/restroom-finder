@@ -8,46 +8,74 @@ import {
 } from "react-leaflet";
 import { useEffect, useState } from "react";
 import L from "leaflet";
-import { restrooms } from "../data/restrooms";
 import ChangeView from "./ChangeView";
+import type { Place } from "../api/overpass";
+import "leaflet/dist/leaflet.css";
 
 const blueIcon = new L.Icon({
   iconUrl:
     "https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-blue.png",
-  shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+  shadowUrl:
+    "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
   iconSize: [25, 41],
   iconAnchor: [12, 41],
   popupAnchor: [1, -34],
 });
 
-function FlyToRestroom({ selectedRestroom }: any) {
+function FlyToPlace({ selectedPlace }: { selectedPlace: Place | null }) {
   const map = useMap();
 
   useEffect(() => {
-    if (selectedRestroom) {
-      map.flyTo([selectedRestroom.lat, selectedRestroom.lng], 17, {
+    if (selectedPlace) {
+      map.flyTo([selectedPlace.lat, selectedPlace.lng], 17, {
         duration: 1.5,
       });
     }
-  }, [selectedRestroom, map]);
+  }, [selectedPlace, map]);
 
   return null;
 }
 
-export default function MapComponent({ selectedRestroom }: any) {
+interface MapProps {
+  places: Place[];
+  selectedPlace: Place | null;
+}
+
+export default function MapComponent({
+  places,
+  selectedPlace,
+}: MapProps) {
   const [position, setPosition] = useState<[number, number]>([
-    12.9716, 77.5946,
+    12.9716,
+    77.5946,
   ]);
 
   useEffect(() => {
     navigator.geolocation.getCurrentPosition(
       (location) => {
-        setPosition([location.coords.latitude, location.coords.longitude]);
+        setPosition([
+          location.coords.latitude,
+          location.coords.longitude,
+        ]);
       },
       () => {
         console.log("Location denied");
       }
     );
+  }, []);
+
+  useEffect(() => {
+    const style = document.createElement("style");
+    style.innerHTML = `
+      .leaflet-popup-pane {
+        z-index: 100000 !important;
+      }
+    `;
+    document.head.appendChild(style);
+
+    return () => {
+      document.head.removeChild(style);
+    };
   }, []);
 
   return (
@@ -61,10 +89,9 @@ export default function MapComponent({ selectedRestroom }: any) {
     >
       <ChangeView center={position} />
 
-      <FlyToRestroom selectedRestroom={selectedRestroom} />
+      <FlyToPlace selectedPlace={selectedPlace} />
 
       <TileLayer
-        attribution="© Stadia Maps © OpenStreetMap contributors"
         url="https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png"
       />
 
@@ -74,107 +101,82 @@ export default function MapComponent({ selectedRestroom }: any) {
         pathOptions={{
           color: "#FFFFFF",
           weight: 4,
-          fillColor: "#93C5FD",
+          fillColor: "#F87171",
           fillOpacity: 1,
         }}
       >
-        <Popup>📍 You are here</Popup>
+        <Popup autoPan={true} autoPanPadding={[50, 150]}>
+          You are here
+        </Popup>
       </CircleMarker>
 
-      {restrooms.map((restroom) => {
-        const fullStars = Math.round(restroom.rating);
-        const emptyStars = 5 - fullStars;
-
-        return (
-          <Marker
-            key={restroom.id}
-            position={[restroom.lat, restroom.lng]}
-            icon={blueIcon}
-            ref={(marker) => {
-              if (
-                selectedRestroom &&
-                selectedRestroom.id === restroom.id &&
-                marker
-              ) {
-                setTimeout(() => {
-                  marker.openPopup();
-                }, 700);
-              }
-            }}
-          >
-            <Popup>
-              <div style={{ minWidth: "220px" }}>
-                <div
-                  style={{
-                    fontWeight: "700",
-                    fontSize: "16px",
-                    marginBottom: "8px",
-                  }}
-                >
-                  {restroom.name}
-                </div>
-
-                <div
-                  style={{
-                    fontSize: "18px",
-                    marginBottom: "10px",
-                    color: "#F59E0B",
-                    letterSpacing: "1px",
-                  }}
-                >
-                  {"★".repeat(fullStars)}
-                  <span style={{ color: "#D1D5DB" }}>
-                    {"★".repeat(emptyStars)}
-                  </span>
-
-                  <span
-                    style={{
-                      color: "#6B7280",
-                      fontSize: "14px",
-                      marginLeft: "8px",
-                    }}
-                  >
-                    ({restroom.rating})
-                  </span>
-                </div>
-
-                <div>💰 {restroom.free ? "Free" : "Paid"}</div>
-
-                <div>
-                  ♿ {restroom.accessible ? "Accessible" : "Not Accessible"}
-                </div>
-
-                <div style={{ marginBottom: "16px" }}>🕒 {restroom.open}</div>
-
-                <button
-                  onClick={() => {
-                    const url =
-                      `https://www.google.com/maps/dir/?api=1` +
-                      `&origin=${position[0]},${position[1]}` +
-                      `&destination=${restroom.lat},${restroom.lng}` +
-                      `&travelmode=driving`;
-
-                    window.open(url, "_blank");
-                  }}
-                  style={{
-                    width: "100%",
-                    padding: "12px",
-                    background: "#2563EB",
-                    color: "white",
-                    border: "none",
-                    borderRadius: "12px",
-                    cursor: "pointer",
-                    fontWeight: "600",
-                    fontSize: "15px",
-                  }}
-                >
-                  Get Directions
-                </button>
+      {places.map((place) => (
+        <Marker
+          key={place.id}
+          position={[place.lat, place.lng]}
+          icon={blueIcon}
+          ref={(marker) => {
+            if (
+              selectedPlace &&
+              selectedPlace.id === place.id &&
+              marker
+            ) {
+              setTimeout(() => {
+                marker.openPopup();
+              }, 700);
+            }
+          }}
+        >
+          <Popup autoPan={true} autoPanPadding={[50, 150]}>
+            <div style={{ minWidth: "220px" }}>
+              <div
+                style={{
+                  fontWeight: "700",
+                  fontSize: "16px",
+                  marginBottom: "10px",
+                }}
+              >
+                {place.name}
               </div>
-            </Popup>
-          </Marker>
-        );
-      })}
+
+              <div
+                style={{
+                  marginBottom: "14px",
+                  color: "#6B7280",
+                  textTransform: "capitalize",
+                }}
+              >
+                {place.category.replace("_", " ")}
+              </div>
+
+              <button
+                onClick={() => {
+                  const url =
+                    `https://www.google.com/maps/dir/?api=1` +
+                    `&origin=${position[0]},${position[1]}` +
+                    `&destination=${place.lat},${place.lng}` +
+                    `&travelmode=driving`;
+
+                  window.open(url, "_blank");
+                }}
+                style={{
+                  width: "100%",
+                  padding: "12px",
+                  background: "#2563EB",
+                  color: "white",
+                  border: "none",
+                  borderRadius: "12px",
+                  cursor: "pointer",
+                  fontWeight: "600",
+                  fontSize: "15px",
+                }}
+              >
+                Get Directions
+              </button>
+            </div>
+          </Popup>
+        </Marker>
+      ))}
     </MapContainer>
   );
 }
